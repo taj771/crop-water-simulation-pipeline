@@ -1,3 +1,2 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:60f37765d0161c117324af8c478d808beeaf2bdb5424200229a690febaaca6b2
-size 417
+wheat_irrigation,canola_irrigation,potato_irrigation,Site_ID,wheat_prof_mv,wheat_profit_ir,canola_prof_mv,canola_profit_ir,potato_prof_mv,potato_profit_ir,total_irrigation,Tot_prof_scenario2,Tot_prof_scenario1,net_benefit_percent
+140,120,190,241,0.10105461033549533,40.71407954711742,0.12331174976097761,244.29787796956487,3.4361146199785226,3598.6785025436716,450,3883.690460060354,3427.375473305811,11.749519984851
