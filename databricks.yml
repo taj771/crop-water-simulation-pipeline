@@ -1,9 +1,20 @@
-# Databricks asset bundle — WEP_Submission
+# Databricks asset bundle — crop-water simulation sweeps
 # Single cluster, sequential crops. CROP_FILTER=None runs all 3 crops in order.
 # N_STARTS=4, MAX_FUN=60, BATCH_SIZE=16 — expected ~16 hr total.
+#
+# The cluster id, workspace user and host below are placeholders: they are
+# specific to one Databricks workspace and cannot be reused. Substitute your
+# own, e.g. with environment variables:
+#
+#   export DATABRICKS_HOST=https://<your-workspace>.cloud.databricks.com
+#   export DATABRICKS_CLUSTER_ID=<your-cluster-id>
+#
+# The simulations also run locally without Databricks via
+# python/simulate_marginal.py (joblib); the bundle only shortens wall-clock
+# time on the full sweep.
 
 bundle:
-  name: WEP_Submission
+  name: crop_water_simulation
 
 resources:
   jobs:
@@ -11,15 +22,20 @@ resources:
       name: simulate_marginal_aquacrop
       tasks:
         - task_key: marginal_sim
-          existing_cluster_id: 0123-211315-fp4hw1e8
+          existing_cluster_id: ${var.cluster_id}
           spark_python_task:
-            python_file: /Workspace/Users/tajayalath@ua.edu/.bundle/WEP_Submission/dev/files/python/simulate_marginal_databricks.py
+            python_file: /Workspace/Users/${workspace.current_user.userName}/.bundle/crop_water_simulation/dev/files/python/simulate_marginal_databricks.py
           libraries:
             - pypi:
                 package: aquacrop
+
+variables:
+  cluster_id:
+    description: Databricks cluster id to run the sweep on
+    default: 0000-000000-xxxxxxxx
 
 targets:
   dev:
     default: true
     workspace:
-      host: https://dbc-9c907c32-f434.cloud.databricks.com
+      host: https://your-workspace.cloud.databricks.com
