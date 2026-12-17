@@ -1,6 +1,6 @@
-# Figure 5: Marginal value of irrigation water ($/m3) at different irrigation levels.
+# Figure 5: Average value of irrigation water ($/m3) at different irrigation quota levels.
 # A) Wheat, B) Canola, C) Potato
-# Marginal value = incremental profit / incremental irrigation volume between simulation steps
+# Plots the AVERAGE value above the rainfed baseline: AV(W) = (profit_ir(W) - profit_rf) / irrq_m3(W). Not a marginal value.
 
 rm(list = ls())
 library(tidyverse)
@@ -36,8 +36,9 @@ inflate_cols <- function(df, cols, country = "CA", to = 2023) {
 }
 
 # Average value above rainfed baseline: AV(W) = (profit_ir_corrected(W) - profit_rf) / irrq_m3(W)
-# Floor correction: a farmer never irrigates if it reduces yield below rainfed — so
-# corrected profit uses max(yield_ir, yield_rf) per site-year before averaging across sites.
+# Floor: a producer never applies water that lowers net revenue below the baseline, so corrected
+# profit uses max(profit_ir, profit_rf) per site-year before averaging across sites. The rain-fed
+# baseline uses the same irrigated per-acre costs (irrigation system in place), so only pumping differs.
 compute_av <- function(ir_df, rf_df, av_col, site_level = FALSE) {
   rf_base <- rf_df %>%
     select(year, Site_ID, profit_rf = profit_ir)
@@ -69,15 +70,18 @@ mv_theme <- function() {
     panel.grid.major = element_blank(),
     panel.grid.minor = element_blank(),
     axis.line        = element_line(color = "black"),
-    axis.text.x      = element_text(size = 12, angle = 90),
-    axis.text.y      = element_text(size = 12),
+    axis.text.x      = element_text(size = 12, angle = 90, hjust = 1, vjust = 0.5,
+                                    margin = margin(t = 4)),
+    axis.text.y      = element_text(size = 12, hjust = 1, margin = margin(r = 4)),
     axis.title       = element_text(size = 12),
     axis.ticks       = element_line(linewidth = 0.8)
   )
 }
 
-make_mv_plot <- function(data, y_col, x_lim, y_lim, y_breaks, span = 0.75) {
-  ggplot(data, aes(x = Max_Irrigation_mm, y = .data[[y_col]])) +
+# y-axis range is taken from the fitted curve and its 95% band (always including 0),
+# rounded out to multiples of y_step, so no part of the curve or band is clipped.
+make_mv_plot <- function(data, y_col, x_lim, y_step, span = 0.75) {
+  p <- ggplot(data, aes(x = Max_Irrigation_mm, y = .data[[y_col]])) +
     geom_smooth(aes(color = "Overall"), method = "loess", span = span,
                 se = TRUE, linewidth = 0.9) +
     geom_segment(aes(x = x_lim[1], xend = x_lim[2], y = 0, yend = 0),
@@ -87,19 +91,32 @@ make_mv_plot <- function(data, y_col, x_lim, y_lim, y_breaks, span = 0.75) {
                        breaks = seq(x_lim[1], x_lim[2], by = 10),
                        limits = x_lim,
                        expand = expansion(mult = c(0, 0.05))) +
-    scale_y_continuous(name = expression("Average Value ($m"^{-3}*")"),
-                       breaks = y_breaks) +
-    coord_cartesian(ylim = y_lim) +
     mv_theme()
+
+  band <- layer_data(p, 1)
+  lo   <- floor(round(min(0, band$ymin) / y_step, 6)) * y_step
+  hi   <- ceiling(round(max(band$ymax) / y_step, 6)) * y_step
+  p +
+    scale_y_continuous(name   = expression("Average Value ($m"^{-3}*")"),
+                       breaks = seq(lo, hi, y_step),
+                       labels = scales::label_number(accuracy = 0.01)) +
+    coord_cartesian(ylim = c(lo, hi))
 }
 
 # ── crop budgets ──────────────────────────────────────────────────────────────
 
+# 2018-2023 average prices and costs (2023 CAD), as in all other figures; repeated for each
+# year so the per-year joins below are unchanged.
 budget_grain <- read.csv(glue("{BASE}/CropReturnDarkBrown.csv")) %>%
-  inflate_cols(c("dry_cost_ac", "irri_cost_fix_ac", "irri_cost_var_ac", "price.bu"))
+  inflate_cols(c("dry_cost_ac", "irri_cost_fix_ac", "irri_cost_var_ac", "price.bu")) %>%
+  group_by(crop) %>%
+  summarise(across(c(dry_cost_ac, irri_cost_fix_ac, irri_cost_var_ac, price.bu), mean), .groups = "drop") %>%
+  tidyr::crossing(year = YEARS)
 
 budget_potato <- read.csv(glue("{BASE}/CropReturnPotato.csv")) %>%
-  inflate_cols(c("irri_cost_fix_ac", "irri_cost_var_ac", "price.ton"))
+  inflate_cols(c("irri_cost_fix_ac", "irri_cost_var_ac", "price.ton")) %>%
+  summarise(across(c(irri_cost_fix_ac, irri_cost_var_ac, price.ton), mean)) %>%
+  tidyr::crossing(year = YEARS)
 
 # ── wheat ─────────────────────────────────────────────────────────────────────
 
@@ -132,8 +149,7 @@ wheat    <- compute_av(wheat_ir, wheat_rf, "prof_av_wheat")
 wheat_sl <- compute_av(wheat_ir, wheat_rf, "prof_av_wheat", site_level = TRUE)
 
 p1 <- make_mv_plot(wheat, "prof_av_wheat",
-                   x_lim = c(10, 200), y_lim = c(-0.02, 0.35),
-                   y_breaks = seq(0, 0.35, 0.05))
+                   x_lim = c(10, 200), y_step = 0.05)
 ggsave("./results/images/MV_wheat_2018.png", p1, width = 10, height = 7, dpi = 100)
 
 # ── canola ────────────────────────────────────────────────────────────────────
@@ -167,8 +183,7 @@ canola    <- compute_av(canola_ir, canola_rf, "prof_av_canola")
 canola_sl <- compute_av(canola_ir, canola_rf, "prof_av_canola", site_level = TRUE)
 
 p2 <- make_mv_plot(canola, "prof_av_canola",
-                   x_lim = c(10, 200), y_lim = c(-0.05, 0.65),
-                   y_breaks = seq(0, 0.65, 0.1))
+                   x_lim = c(10, 200), y_step = 0.1)
 ggsave("./results/images/MV_canola_2018.png", p2, width = 10, height = 7, dpi = 100)
 
 # ── potato ────────────────────────────────────────────────────────────────────
@@ -194,8 +209,7 @@ potato    <- compute_av(potato_ir, potato_rf_stub, "prof_av_potato")
 potato_sl <- compute_av(potato_ir, potato_rf_stub, "prof_av_potato", site_level = TRUE)
 
 p3 <- make_mv_plot(potato, "prof_av_potato",
-                   x_lim = c(10, 260), y_lim = c(-0.1, 2.6),
-                   y_breaks = seq(0, 2.6, 0.4), span = 1)
+                   x_lim = c(10, 260), y_step = 0.4, span = 1)
 ggsave("./results/images/MV_potato_2018.png", p3, width = 10, height = 7, dpi = 100)
 
 # ── panel D: crop-mix-weighted average value ──────────────────────────────────
@@ -252,14 +266,13 @@ weighted_agg <- weighted_sl %>%
   summarise(prof_av_wtd = mean(prof_av_wtd, na.rm = TRUE), .groups = "drop")
 
 p4 <- make_mv_plot(weighted_agg, "prof_av_wtd",
-                   x_lim = c(10, 200), y_lim = c(0, 0.65),
-                   y_breaks = seq(0, 0.65, 0.1), span = 0.75)
+                   x_lim = c(10, 200), y_step = 0.1, span = 0.75)
 
 # ── combined panel ────────────────────────────────────────────────────────────
 
 p_combined <- (p1 + p2) / (p3 + p4) +
   plot_annotation(tag_levels = "A")
-ggsave("./Dissertation_Latex_Project/Figures2/MV_value_all_in_one.png",
+ggsave("./manuscript/Figures2/MV_value_all_in_one.png",
        plot = p_combined, width = 18, height = 14, dpi = 300)
 
 # ── AV at 150 mm quota (for manuscript text) ──────────────────────────────────

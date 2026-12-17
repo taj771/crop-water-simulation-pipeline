@@ -43,8 +43,13 @@ interp_profit <- function(df, irr_col, profit_col) {
 
 # ── crop budgets ──────────────────────────────────────────────────────────────
 
+# 2018-2023 average prices and costs (2023 CAD), as in Figures 3-4; repeated for each
+# year so that filter(bw, year == yr) below is unchanged.
 budget_grain <- read.csv(glue("{BASE}/CropReturnDarkBrown.csv")) %>%
-  inflate_cols(c("dry_cost_ac", "irri_cost_fix_ac", "irri_cost_var_ac", "price.bu"))
+  inflate_cols(c("dry_cost_ac", "irri_cost_fix_ac", "irri_cost_var_ac", "price.bu")) %>%
+  group_by(crop) %>%
+  summarise(across(c(dry_cost_ac, irri_cost_fix_ac, irri_cost_var_ac, price.bu), mean), .groups = "drop") %>%
+  tidyr::crossing(year = YEARS)
 
 budget_potato <- read.csv(glue("{BASE}/CropReturnPotato.csv")) %>%
   inflate_cols(c("irri_cost_fix_ac", "irri_cost_var_ac", "price.ton")) %>%
@@ -220,6 +225,45 @@ df_all %>%
   ) %>%
   print()
 
+# ── marginal value of water at 150 mm (Section 5.2 text) ──────────────────────
+# Change in variable-cost profit between the 130 and 170 mm quota levels, in $/m3.
+
+mv_150 <- function(crop_name, conv, price, cost_var) {
+  map_dfr(YEARS, function(yr) {
+    read_csv(
+      glue("{BASE}/merged_simulation_results_{crop_name}_marginal_{yr}_irrigation.csv"),
+      show_col_types = FALSE
+    ) %>%
+      filter(Max_Irrigation_mm %in% c(130, 170)) %>%
+      mutate(profit_ir = Yield_tonne_per_ha * conv / 2.47 * price -
+                         cost_var * Total_Irrigation_mm * 0.03937) %>%
+      select(Site_ID, Max_Irrigation_mm, profit_ir) %>%
+      pivot_wider(names_from = Max_Irrigation_mm, values_from = profit_ir, names_prefix = "q") %>%
+      transmute(Site_ID, year = yr, crop = crop_name,
+                mv = (q170 - q130) / 40 / 4.04686)   # $/acre per mm -> $/m3
+  })
+}
+
+df_mv <- bind_rows(
+  mv_150("wheat",  36.74, bw$price.bu[1], bw$irri_cost_var_ac[1]),
+  mv_150("canola", 44.09, bc$price.bu[1], bc$irri_cost_var_ac[1]),
+  mv_150("potato", 1,     bp$price.ton,   bp$irri_cost_var_ac)
+)
+
+cat("\n=== Marginal value of water at 150 mm ($/m3, across sites and years) ===\n")
+df_mv %>%
+  group_by(crop) %>%
+  summarise(mean = mean(mv), median = median(mv), n = n(), .groups = "drop") %>%
+  print()
+
+mv_wide <- df_mv %>%
+  pivot_wider(id_cols = c(Site_ID, year), names_from = crop, values_from = mv) %>%
+  drop_na()
+cat(sprintf("Share of field-years: potato > wheat %.0f%%, potato > canola %.0f%%, canola > wheat %.0f%%\n",
+            100 * mean(mv_wide$potato > mv_wide$wheat),
+            100 * mean(mv_wide$potato > mv_wide$canola),
+            100 * mean(mv_wide$canola > mv_wide$wheat)))
+
 # ── save processed data ───────────────────────────────────────────────────────
 
 dir.create("./results/Tables", showWarnings = FALSE, recursive = TRUE)
@@ -245,7 +289,7 @@ p <- ggplot(df_all, aes(x = factor(year), y = net_benefit_percent, fill = type))
   scale_fill_manual(values = fill_vals, guide = "none") +
   scale_y_continuous(breaks = seq(0, 100, by = 10), expand = c(0, 0)) +
   coord_cartesian(ylim = c(0, 100)) +
-  labs(x = "Year", y = "Net Benefit (%)") +
+  labs(x = "Year", y = "Net benefit of flexible allocation (%)") +
   theme_minimal() +
   theme(
     strip.text       = element_text(size = 12, face = "bold"),
@@ -258,7 +302,7 @@ p <- ggplot(df_all, aes(x = factor(year), y = net_benefit_percent, fill = type))
     panel.spacing    = unit(1.5, "lines")
   )
 
-ggsave("./Dissertation_Latex_Project/Figures2/reallocationBenefits_option2.png",
+ggsave("./manuscript/Figures2/reallocationBenefits_option2.png",
        plot = p, width = 14, height = 7, dpi = 300)
 
-cat("Saved: Dissertation_Latex_Project/Figures2/reallocationBenefits_option2.png\n")
+cat("Saved: manuscript/Figures2/reallocationBenefits_option2.png\n")

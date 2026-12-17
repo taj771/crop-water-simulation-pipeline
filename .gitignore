@@ -57,3 +57,42 @@ texput.log
 __pycache__/
 *.pyc
 *.pyo
+
+# ---------------------------------------------------------------------------
+# Never publish: confidential peer review and private correspondence
+# ---------------------------------------------------------------------------
+Reviewer comment/
+Reviewer comment JWE/
+JWE_reviewer_comment/
+JWE_1st_revision_doc_to_pat/
+notes/
+
+# Not part of this paper
+Dissertation_Latex_Project/
+papers/
+manuscript/
+Master_Revision_Checklist.md
+progress.md
+research.md
+CLAUDE.md
+Rplot.png
+Rplots.pdf
+
+# Bundled input data / superseded notebooks (too large; see the paper's
+# disclosure statement for the primary data sources)
+Codes/
+Data Main Analysis copy/
+python/ClimateData_CanDCSU6_RedPrcp/
+CanDCSU6_results_consistent_test/
+CanDCSU6_results_consistent_test2/
+CanDCSU6_consistent*.log
+
+# Agent / editor tool state
+.claude/
+.claude-flow/
+.swarm/
+python/.claude-flow/
+.mcp.json
+
+# Run instrumentation, not results
+task_timing.csv

@@ -1,1 +1,34 @@
-AquaCrop.py
+# Exclude everything except the Databricks marginal simulation script
+# Only python/simulate_marginal_databricks.py needs to sync to Workspace
+
+# Large data folders (ERA5 CSVs uploaded to DBFS separately)
+Data/
+outputs/
+
+# R scripts — run locally only
+R/
+
+# Other python scripts — run locally or not needed on cluster
+python/simulate_average.py
+python/simulate_marginal.py
+python/simulate_cmip_all_245_oriprcp.py
+python/simulate_cmip_all_245_redprcp.py
+python/test_marginal_1site.py
+python/config.py
+python/old_code/
+python/ClimateData/
+python/__pycache__/
+
+# Documents, PDFs, dissertation
+Dissertation_Latex_Project/
+Reviewer comment/
+*.pdf
+
+# Claude/IDE config
+.claude/
+.claude-flow/
+.swarm/
+.mcp.json
+CLAUDE.md
+Master_Revision_Checklist.md
+.DS_Store

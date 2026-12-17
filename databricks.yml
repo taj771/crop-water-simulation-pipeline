@@ -1,6 +1,6 @@
-# This is a Databricks asset bundle definition for WEP_Submission.
-# The Databricks extension requires databricks.yml configuration file.
-# See https://docs.databricks.com/dev-tools/bundles/index.html for documentation.
+# Databricks asset bundle — WEP_Submission
+# Single cluster, sequential crops. CROP_FILTER=None runs all 3 crops in order.
+# N_STARTS=4, MAX_FUN=60, BATCH_SIZE=16 — expected ~16 hr total.
 
 bundle:
   name: WEP_Submission
@@ -23,9 +23,3 @@ targets:
     default: true
     workspace:
       host: https://dbc-9c907c32-f434.cloud.databricks.com
-
-  ## Optionally, there could be 'staging' or 'prod' targets here.
-  #
-  # prod:
-  #   workspace:
-  #     host: https://dbc-9c907c32-f434.cloud.databricks.com

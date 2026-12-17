@@ -8,6 +8,10 @@ Outputs (written to OUTPUT_DIR):
   canola_rainfed_{year}.csv
   canola_netirridemand_{year}.csv
   potato_netirridemand_{year}.csv (no rainfed baseline for potato)
+
+Simulation setup (matches the quota/marginal and climate runs): each season runs from
+planting to harvest, starting with the root zone at 70% of total available water.
+Earlier outputs from the previous setup are kept in 'Data Main Analysis/original_FC_start'.
 """
 import os
 import gc
@@ -20,8 +24,13 @@ from config import (CLIMATE_CSV, SOIL_CSV, PLANT_CSV, WEATHER_DIR, OUTPUT_DIR,
                     YEARS, SOIL_TYPE, CROPS,
                     PRECIP_START_MONTH, PRECIP_END_MONTH)
 
+# Output folder. The corrected setup is now the main analysis, so outputs go to OUTPUT_DIR.
+# Earlier outputs (full soil profile on 1 January) are kept in OUTPUT_DIR/original_FC_start.
+RUN_OUTPUT_DIR = OUTPUT_DIR
+
 os.makedirs(WEATHER_DIR, exist_ok=True)
-os.makedirs(OUTPUT_DIR,  exist_ok=True)
+os.makedirs(RUN_OUTPUT_DIR, exist_ok=True)
+print(f"Writing outputs to: {RUN_OUTPUT_DIR}")
 
 # Per-site soil types from SoilGrids (fallback to config SOIL_TYPE if file missing)
 if os.path.exists(SOIL_CSV):
@@ -120,10 +129,12 @@ def run_site(site, year, irr_method, smt, crop_params, precip_total, crop_name,
     crop      = make_crop(params_local)
     soil_name = _SOIL_MAP.get(site_soil.get(site, SOIL_TYPE), site_soil.get(site, SOIL_TYPE))
     soil      = Soil(soil_name)
-    initWC    = InitialWaterContent(value=['FC'])
+    # Same setup as the quota (marginal) and climate runs: simulate from planting to
+    # harvest, starting with the root zone at 70% of total available water.
+    initWC    = InitialWaterContent(wc_type='Pct', value=[70])
 
     model = AquaCropModel(
-        f'{year}/01/01', f'{year}/12/30',
+        f'{year}/{p_date}', f"{year}/{params_local['harvest_date']}",
         wdf, soil, crop,
         initial_water_content=initWC,
         irrigation_management=irr_mngt,
@@ -166,14 +177,14 @@ CROP_CONFIGS = [
 
 for crop_name, crop_params, has_rainfed, max_irr in CROP_CONFIGS:
     for year in YEARS:
-        df_irr = simulate_year(crop_name, crop_params, year, irr_method=4,
+        df_irr = simulate_year(crop_name, crop_params, year, irr_method=1,  # SMT-based, no seasonal cap
                                max_irr_season=max_irr)
-        df_irr.to_csv(os.path.join(OUTPUT_DIR, f"{crop_name}_netirridemand_{year}.csv"),
+        df_irr.to_csv(os.path.join(RUN_OUTPUT_DIR, f"{crop_name}_netirridemand_{year}.csv"),
                       index=False)
 
         if has_rainfed:
             df_rf = simulate_year(crop_name, crop_params, year, irr_method=0)
-            df_rf.to_csv(os.path.join(OUTPUT_DIR, f"{crop_name}_rainfed_{year}.csv"),
+            df_rf.to_csv(os.path.join(RUN_OUTPUT_DIR, f"{crop_name}_rainfed_{year}.csv"),
                          index=False)
 
 print("All average simulations complete.")

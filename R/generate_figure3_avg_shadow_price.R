@@ -161,5 +161,5 @@ p <- (make_panel(df_long, "prof_wheat",    "Wheat",    "springgreen4", c(-0.25, 
      (make_panel(df_long, "prof_potato",   "Potato",   "goldenrod1",   c(1.00, 4.00),  seq( 1.00, 4.00, 0.50)) |
       make_panel(df_long, "prof_weighted", "Weighted", "purple3",      c( 0.00, 0.75),  seq( 0.00, 0.75, 0.25)))
 
-ggsave("./Dissertation_Latex_Project/Figures2/AverageValue_Profit_excludePriceCostVariablility.png",
+ggsave("./manuscript/Figures2/AverageValue_Profit_excludePriceCostVariablility.png",
        plot = p, width = 10, height = 7, dpi = 300)
