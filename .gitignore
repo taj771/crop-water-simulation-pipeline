@@ -96,3 +96,11 @@ python/.claude-flow/
 
 # Run instrumentation, not results
 task_timing.csv
+
+# Superseded outputs from the earlier 397-site Daymet run (May 2026).
+# The published analysis uses 342 ERA5-Land grid cells; no current script
+# reads these, and they do not correspond to the results in the paper.
+site_results/
+best_allocations_all_sites.csv
+best_allocations_all_sites_2018.csv
+NetBenefits_2030_2050.csv
