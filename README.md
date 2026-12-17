@@ -1,83 +1,111 @@
-# The Economic Value of Irrigation Water
-**Chapter II — AquaCrop-OS Simulation Pipeline**
+# Crop–Water Simulation Pipeline
 
-## Pipeline Overview
+Replication data and code for:
+
+> Jayalath, T. A. and Lloyd-Smith, P. "The Economic Value of Irrigation Water
+> under Policy and Environmental Changes." *Journal of Water Economics*
+> (accepted 2026).
+
+The pipeline estimates the economic value of irrigation water by simulating
+crop yield–water response at field scale and valuing the difference between
+irrigated and rain-fed net revenue. It then solves for the profit-maximising
+allocation of a fixed water budget across crops, under both historical and
+projected climate.
+
+## Pipeline
 
 ```
-python/ simulations  →  Data Main Analysis/ (CSVs)  →  R/ analysis  →  Results
+ gridded climate + soil          process-based simulation        economic analysis
+┌──────────────────────┐        ┌──────────────────────┐        ┌──────────────────┐
+│ ERA5-Land  (hist.)   │        │ AquaCrop-OS          │        │ net revenue      │
+│ CanDCS-U6  (proj.)   │──────▶ │ yield = f(water)     │──────▶ │ average value    │
+│ SoilGrids  (soil)    │        │ per site/year/crop   │        │ marginal value   │
+└──────────────────────┘        └──────────────────────┘        │ optimal alloc.   │
+      R/era5_*.R                   python/simulate_*.py          └──────────────────┘
+      R/extract_soilgrids.R        (local or Databricks)               R/
 ```
 
----
+**Scale.** 342 irrigated ERA5-Land grid cells (0.1°, ~9 km) intersecting the
+Lake Diefenbaker Irrigation Development Area × 6 years (2018–2023) × 3 crops
+(wheat, canola, potato), each simulated across a sweep of irrigation levels —
+10–190 mm in 20 mm steps for wheat and canola, 10–260 mm in 10 mm steps for
+potato, whose response curve is steeper early. Roughly 94,000 crop-season
+simulations, plus rain-fed baselines and the 2030–2050 climate projections.
 
-## Step 1: Python Simulations (`python/`)
+Site-specific soil texture comes from SoilGrids at 250 m; planting dates are
+derived per site and year from a thermal-threshold rule on ERA5-Land
+temperatures. Reference evapotranspiration uses FAO-56 Penman–Monteith with
+site-specific wind speed rather than a climatological constant.
 
-Run in order:
+## Layout
 
-| Script | What it does | Run where |
-|--------|-------------|-----------|
-| `config.py` | Crop params, paths, years — imported by other scripts | (imported) |
-| `simulate_average.py` | Rainfed + irrigated average yield for wheat, canola, potato (2018–2023) | Local (joblib parallel) |
-| `simulate_marginal_databricks.py` | Marginal yield–irrigation curves at 397 sites × 10–13 irrigation levels | Databricks cluster |
-| `simulate_marginal.py` | Same as above but local joblib version (slower) | Local |
-| `08–12.py` | Climate change projections (CMIP6 SSP126/245) for wheat, canola, potato | Local |
+| Path | Contents |
+|------|----------|
+| `python/` | AquaCrop-OS simulation. `config.py` holds crop parameters, years and the irrigation sweep; `simulate_*.py` run the sweeps locally (joblib) or on Databricks |
+| `R/` | Data preparation (`era5_*.R`, `extract_soilgrids.R`, `fetch_crop_budgets.R`), analysis, and the figure scripts |
+| `CanDCSU6_results/` | CanDCS-U6 simulation output, original precipitation |
+| `CanDCSU6_results_consistent/` | CanDCS-U6 output, reduced-precipitation scenario |
+| `scripts/` | Manuscript build pipeline (see note below) |
+| `databricks.yml` | Databricks bundle for the heavy simulation sweeps |
 
-**Outputs** written to `Data Main Analysis/`:
-- `wheat_rainfed_{year}.csv`, `wheat_netirridemand_{year}.csv`
-- `canola_rainfed_{year}.csv`, `canola_netirridemand_{year}.csv`
-- `potato_netirridemand_{year}.csv`
-- `merged_simulation_results_{crop}_marginal_{year}_irrigation.csv`
+## Figures in the paper
 
----
+| Figure | Script |
+|--------|--------|
+| 1 — Study area | `R/generate_studyarea_map.R` |
+| 2 — Two-crop allocation diagram | `R/generate_figure7_graphexplain.R` |
+| 3 — Simulated crop mix | `R/generate_figure3_cropmix.R` |
+| 4 — Precipitation and irrigation use | `R/generate_figure2.R` |
+| 5 — Average value of irrigation water | `R/generate_figure3_avg_shadow_price.R` |
+| 6 — Average value, spatial | `R/generate_figure4_shadow_price_map.R` |
+| 7 — Marginal value curves | `R/generate_figure5_marginal_value.R` |
+| 8 — Reallocation benefits | `R/generate_figure7_reallocation_benefits.R` |
+| 9 — Reduced-precipitation scenario | `R/generate_figure8_climate_consistent.R` |
+| A1 — Reallocation mechanism | `R/generate_figure8_climate_consistent.R` |
 
-## Step 2: R Econometric Analysis (`R/`)
+Yield validation against ICDC benchmarks: `R/validate_aquacrop_yields.R`.
 
-Run sequentially (or use `Run All.R`):
+## Data
 
-| Script | What it does |
-|--------|-------------|
-| `code_part1.R` | Data preparation, site-level aggregation |
-| `code_part2.R` | Net irrigation demand, yield summary |
-| `code_part3.R` | Production function estimation (marginal yield curves) |
-| `code_part4.R` | Water value calculation ($/mm, $/acre-foot) |
-| `code_part5.R` | Spatial analysis and mapping |
-| `code_part6.R` | Reallocation benefits analysis |
-| `code_part7.R` / `code_part7_option2.R` | Climate change cost analysis |
-| `utils.R` | Shared helper functions (imported by all parts) |
+Input data is **not redistributed here** — all of it is public, and the
+primary sources are authoritative:
 
----
+| Source | Used for |
+|--------|----------|
+| [ERA5-Land](https://cds.climate.copernicus.eu/) (Copernicus) | Daily weather, 2018–2023 |
+| [CanDCS-U6](https://climatedata.ca/) (CCCma) | SSP2-4.5 projections, 2030–2050 |
+| [SoilGrids](https://soilgrids.org/) | Soil hydraulic properties and texture |
+| Saskatchewan Crop Planning Guide; ICDC Irrigation Economics and Agronomics | Crop budgets, prices and costs |
 
-## Setup
+`R/era5_download.R` and `python/download_candscu6_pavics.py` retrieve the
+climate inputs; `R/extract_soilgrids.R` and `R/fetch_crop_budgets.R` the rest.
 
-### Python
+## Running it
+
 ```bash
+# Python
 pip install aquacrop pandas numpy scipy joblib
-```
 
-### Databricks (marginal simulations)
-```bash
-# Upload input data (once)
-databricks fs cp daymet_data_with_et0.csv dbfs:/aquacrop/input/daymet_data_with_et0.csv
-
-# Deploy and run
+# Heavy sweeps on Databricks
 databricks bundle deploy
 databricks bundle run simulate_marginal
-
-# Download outputs when done
-databricks fs cp -r dbfs:/aquacrop/output/ "./Data Main Analysis/"
 ```
 
-### R
 ```r
-# Required packages loaded in utils.R
-# Run full pipeline:
+# R — see utils.R for the package list
 source("R/Run All.R")
 ```
 
----
+`python/old_code/` holds superseded CMIP5/CanESM5 scripts, kept for provenance.
 
-## Data
-- Input: `daymet_data_with_et0.csv` — daily weather (Daymet) + ET₀ for 397 sites (2018–2023)
-- Shapefiles: Lake Diefenbaker irrigation district boundary
-- Crop return data: `CropReturnDarkBrown.csv`, `CropReturnPotato.csv`
+## A note on `scripts/`
 
-Data files stored on OneDrive, not tracked in git.
+`scripts/` builds the *manuscript*, not the results: it converts the LaTeX
+source to the journal's template and produces a Word copy for co-author
+review. It operates on a `manuscript/` directory that is not distributed here,
+so these are documentation of how the submission was produced rather than
+runnable code.
+
+## License
+
+Code is available for reuse with attribution. Please cite the paper above.
